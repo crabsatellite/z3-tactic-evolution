@@ -1,0 +1,8 @@
+/data/benchmarks/QF_NIA/split*.json -text
+/data/results/QF_NIA/multirun/evidence/*.json -text
+*.py text eol=lf
+*.lean text eol=lf
+*.md text eol=lf
+/inputs.json -text
+/results.json -text
+/lean-toolchain text eol=lf

@@ -1,112 +1,31 @@
-# Preprocessing, Seeds, and Time: A Simple Sequential Portfolio for QF_NIA
+# Does a Solver Lead Survive a Change of Run?
 
-This repository contains the code and data for an optimized sequential portfolio strategy for QF_NIA (Quantifier-Free Nonlinear Integer Arithmetic) that improves Z3's solve rate using identical CPU budget.
+A study of archived measurements for a Z3 portfolio. For each problem choose a complete pair of answers from one recorded run, then let that choice vary across problems. The smallest remaining lead against bare `smt` was 31 solves on MathProblems and 5 on Dartagnan. For Test and the disjoint part of AProVE, changing four and five pairs respectively can remove the lead in at least one block. These are finite sensitivity calculations.
 
-## Key Results
+[Paper and version history](https://doi.org/10.5281/zenodo.18909824)
 
-| Dataset | Size | Runs | Z3 | Opt-NIA | Improvement | 95% CI |
-|---------|------|------|----|---------|-------------|--------|
-| Validation-Locked | 400 | 5 | 62.4% | 66.7% | **+4.3pp** | [+2.4, +6.2] |
-| Test | 600 | 5 | 63.1% | 65.3% | **+2.2pp** | [+0.9, +3.5] |
-| AProVE (external) | 2,409 | 3 | 88.5% | 89.3% | **+0.8pp** | [+0.1, +1.5] |
-| MathProblems (external) | 993 | 3 | 7.7% | 11.4% | **+3.7pp** | [+3.3, +4.2] |
-| Dartagnan (external) | 341 | 3 | 93.1% | 96.4% | **+3.3pp** | [+0.8, +5.9] |
+## Repeat the analysis
 
-All 19/19 runs positive. One-sided sign test across 5 independent benchmark sets: p = 0.031.
+Use Python 3.10 or later, with no additional libraries. In the repository root run the following command.
 
-## The Strategy
-
-The complete tactic string (copy-pasteable for any Z3 user):
-
-```python
-import z3
-
-tactic = z3.Then(
-    z3.With("simplify", som=True, pull_cheap_ite=True),
-    "propagate-values",
-    "ctx-simplify",
-    "solve-eqs",
-    "elim-uncnstr",
-    "propagate-ineqs",
-    z3.OrElse(
-        z3.TryFor(z3.With("smt", random_seed=7), 7000),
-        z3.TryFor(z3.With("smt", random_seed=31415), 2000),
-        z3.With("smt", random_seed=271)
-    )
-)
-
-solver = tactic.solver()
-solver.add(your_constraints)
-result = solver.check()
+```
+python repeat_audit.py
 ```
 
-## Quick Start
+In a standalone archive without the data folder, run `python fetch_inputs.py` first. This downloads [the public source snapshot](https://github.com/crabsatellite/z3-tactic-evolution/tree/6b5bd82ca2fe68044d853450c9a2722f3237b2b5) and extracts the 78 inputs after checking their SHA-256 digests in `inputs.json`. Existing files with different bytes are left untouched. On Windows, avoid newline conversion. If an older checkout already converted the data, use an empty directory with the standalone archive. Compare the JSON output to `results.json`.
 
-```bash
-# 1. Install dependencies
-pip install z3-solver==4.16.0
+Each row in `budgets` lists the starting lead, the counts of possible two- and one-unit losses, and the minimum number of replacements that removes the lead. A null last field means that the lead survives every such choice. Zero means that the starting lead was already nonpositive. The paired and unpaired arrays give the two extreme totals. The points array reports the mean and conventional lower and upper interval in percentage points under the assumptions in the paper.
 
-# 2. Download benchmarks from SMT-LIB (Zenodo)
-python scripts/setup.py
+## Arithmetic
 
-# 3. Quick sanity check (~15 min)
-python src/multirun_eval.py --workers 4 --skip-aprove
-
-# 4. Full multi-run evaluation (~2 hours)
-python src/multirun_eval.py --workers 4
-
-# 5. External benchmark evaluation (~1 hour each)
-python src/eval_external.py --dataset MathProblems --workers 4
-python src/eval_external.py --dataset Dartagnan --workers 4
+```
+lean --trust=0 RepeatChoice.lean
 ```
 
-## Three Techniques
+Use the version in `lean-toolchain`. The seven theorems check the discrete optimization over integer counts. Python handles path matching and solver records. Neither step recertifies solver answers.
 
-1. **6-tactic preprocessing chain**: simplify(som) -> propagate-values -> ctx-simplify -> solve-eqs -> elim-uncnstr -> propagate-ineqs. Contributes +2.9pp alone.
+## Historical material
 
-2. **Greedy set cover for seed selection**: Selects [7, 31415, 271] for complementarity from candidate seeds. Outperforms arbitrary seeds by +11 instances.
+Files under src, scripts and configs belong to the earlier solver experiments. The analysis uses observations already present in the archive. It does not rerun the solver. The 400 validation paths were available during early development. We exclude 189 shared AProVE paths. Do not use older statements of complete separation, equal CPU time or uniformly positive interval lower limits.
 
-3. **Front-loaded time allocation**: (7s, 2s, 1s) within 10s budget. Best seed gets 70% of time.
-
-## Benchmarks
-
-Benchmark .smt2 files are not included due to size (~8 GB).
-Available from the SMT-LIB 2023 release on Zenodo:
-
-- **QF_NIA**: [Zenodo record 10607722](https://zenodo.org/records/10607722)
-- Run `python scripts/setup.py` to download automatically
-
-## Requirements
-
-- Python 3.10+
-- z3-solver 4.16.0
-- 4+ CPU cores recommended
-- ~10 GB disk space for benchmarks
-
-## Paper
-
-*Preprocessing, Seeds, and Time: A Simple Sequential Portfolio for QF_NIA*
-Alex Chengyu Li, 2026
-
-[![DOI](https://zenodo.org/badge/DOI/10.5281/zenodo.18909825.svg)](https://doi.org/10.5281/zenodo.18909825)
-## Citation
-
-```bibtex
-@misc{li2026qfnia,
-  author    = {Li, Alex Chengyu},
-  title     = {Preprocessing, Seeds, and Time:
-               {A} Simple Sequential Portfolio for {QF\_NIA}},
-  year      = {2026},
-  doi       = {10.5281/zenodo.18909825},
-  note      = {Preprint, Zenodo}
-}
-```
-
-## License
-
-This project is licensed under the MIT License. See [LICENSE](LICENSE) for details.
-
-## Acknowledgments
-
-Benchmarks from the [SMT-LIB](https://smtlib.cs.uiowa.edu/) initiative.
-Z3 solver by [Microsoft Research](https://github.com/Z3Prover/z3).
+Alex Chengyu Li. Software under the MIT licence. See the paper for the measurement protocol and scope.
